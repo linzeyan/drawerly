@@ -22,7 +22,7 @@ EXPORT    := $(DERIVED)/export
 SWIFT_SOURCES := Drawerly DrawerlyTests
 
 .DEFAULT_GOAL := help
-.PHONY: help setup generate icon screenshots simulator build test l10n run lint fmt check release archive ipa open clean
+.PHONY: help setup generate icon screenshots simulator build test l10n run lint fmt check release archive ipa upload open clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -88,6 +88,12 @@ ipa: ## Export an uploadable .ipa from the archive (run `make archive` first)
 		-archivePath $(ARCHIVE) -exportOptionsPlist exportOptions.plist \
 		-exportPath $(EXPORT) -allowProvisioningUpdates
 	@echo "IPA → $(EXPORT)/$(SCHEME).ipa  (upload via Transporter)"
+
+upload: ## Upload the archive to App Store Connect with Xcode's signed-in account (run `make archive` first)
+	sed 's#<string>export</string>#<string>upload</string>#' exportOptions.plist > $(DERIVED)/upload-options.plist
+	PATH="/usr/bin:/bin:/usr/sbin:/sbin:$$PATH" xcodebuild -exportArchive \
+		-archivePath $(ARCHIVE) -exportOptionsPlist $(DERIVED)/upload-options.plist \
+		-exportPath $(DERIVED)/upload -allowProvisioningUpdates
 
 open: generate ## Open the project in Xcode
 	open $(PROJECT)
