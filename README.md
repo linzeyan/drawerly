@@ -16,7 +16,7 @@
 - **Siri 與 Spotlight**：「用收哪裡找東西」，或在主畫面往下滑直接搜尋。
 - 正體中文與英文介面。
 
-1.0.0 已送 App Store 審核，上架後在這裡放下載連結。
+[在 App Store 免費下載](https://apps.apple.com/app/drawerly/id6845588849)。
 
 ## 系統需求
 
