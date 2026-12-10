@@ -1,0 +1,26 @@
+{
+  "sourceLanguage": "zh-Hant",
+  "strings": {
+    "用 ${applicationName} 找東西": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find something in ${applicationName}"
+          }
+        }
+      }
+    },
+    "在 ${applicationName} 找東西放在哪": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find where something is in ${applicationName}"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

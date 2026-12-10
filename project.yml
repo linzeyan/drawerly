@@ -1,0 +1,65 @@
+name: Drawerly
+options:
+  bundleIdPrefix: com.zeyanlin
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: zh-Hant
+
+targets:
+  Drawerly:
+    type: application
+    platform: iOS
+    sources:
+      - path: Drawerly
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zeyanlin.drawerly
+        PRODUCT_NAME: Drawerly
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Drawerly/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Drawerly/Drawerly.entitlements
+        INFOPLIST_KEY_CFBundleDisplayName: 收哪裡
+        INFOPLIST_KEY_NSCameraUsageDescription: "掃描櫃子上的 QR 標籤，或替位置和物品拍照。"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY[sdk=iphonesimulator*]: "-"
+        CODE_SIGN_STYLE[sdk=iphoneos*]: Automatic
+        CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Development
+        DEVELOPMENT_TEAM[sdk=iphoneos*]: NKJSLB6HBR
+
+  DrawerlyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: DrawerlyTests
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Drawerly
+
+schemes:
+  Drawerly:
+    build:
+      targets:
+        Drawerly: all
+        DrawerlyTests: [test]
+    test:
+      targets:
+        - DrawerlyTests
+    run:
+      config: Debug
