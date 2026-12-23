@@ -105,6 +105,16 @@ extension Location: Photographed {}
 extension Item: Photographed {}
 
 extension Photographed {
+    static func fetchWithoutPhotos() -> NSFetchRequest<Self> {
+        let request = NSFetchRequest<Self>(entityName: String(describing: Self.self))
+        request.sortDescriptors = []
+        request.propertiesToFetch = entity().properties.filter { property in
+            (property as? NSRelationshipDescription)?.isToMany != true
+                && property.name != "photo" && property.name != "thumbnail"
+        }.map(\.name)
+        return request
+    }
+
     func setPhoto(_ image: PhotoProcessing.Encoded?) {
         photo = image?.full
         thumbnail = image?.thumbnail

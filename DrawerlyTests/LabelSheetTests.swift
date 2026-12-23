@@ -42,14 +42,14 @@ struct LabelSheetTests {
     }
 
     @MainActor
-    @Test func renderedPDFHasOnePageAtA4PerSheet() throws {
+    @Test func renderedPDFHasOnePageAtA4PerSheet() async throws {
         let entries = (1...20).map {
             LabelPDF.Entry(
                 name: "抽屜 \($0)", code: String(format: "A-%02d", $0), path: "主臥 › 衣櫃",
                 url: DrawerlyLink.url(for: UUID()))
         }
         let layout = LabelSheetPreset.all.first { $0.id == "herwood-l36102" }!.layout
-        let data = LabelPDF.render(entries, layout: layout, skipping: 0)
+        let data = try await LabelPDF.render(entries, layout: layout, skipping: 0)
         let document = try #require(PDFDocument(data: data))
         #expect(document.pageCount == 2)
         let bounds = try #require(document.page(at: 0)).bounds(for: .mediaBox)

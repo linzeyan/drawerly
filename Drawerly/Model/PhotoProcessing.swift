@@ -9,6 +9,10 @@ enum PhotoProcessing {
     static let fullLongEdge: CGFloat = 1600
     static let thumbnailLongEdge: CGFloat = 240
 
+    static func reduced(_ image: UIImage) async -> UIImage {
+        await image.byPreparingThumbnail(ofSize: scaledSize(image.size, longEdge: fullLongEdge)) ?? image
+    }
+
     static func encode(_ image: UIImage) -> Encoded? {
         guard let full = jpeg(image, longEdge: fullLongEdge, quality: 0.75),
             let thumbnail = jpeg(image, longEdge: thumbnailLongEdge, quality: 0.7)

@@ -19,9 +19,16 @@ enum Search {
     static func rank<Payload>(_ candidates: [Candidate<Payload>], query: String) -> [Payload] {
         let terms = terms(query)
         guard !terms.isEmpty else { return [] }
+        var folded: [String: String] = [:]
+        func foldOnce(_ text: String) -> String {
+            if let known = folded[text] { return known }
+            let result = fold(text)
+            folded[text] = result
+            return result
+        }
         return candidates.compactMap { candidate -> (Payload, Int, String)? in
             let name = fold(candidate.name)
-            let haystack = ([name] + candidate.otherFields.map(fold)).joined(separator: "\u{1F}")
+            let haystack = ([name] + candidate.otherFields.map(foldOnce)).joined(separator: "\u{1F}")
             guard terms.allSatisfy(haystack.contains) else { return nil }
             let score: Int
             if name == terms.joined(separator: " ") {

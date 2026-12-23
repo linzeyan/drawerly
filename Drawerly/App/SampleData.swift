@@ -35,6 +35,76 @@
             inventory.save()
         }
 
+        /// A large household: 10 rooms, 310 locations and 2,000 items, 200 of them in the first
+        /// drawer; two in five items and every drawer have a photo. docs/scripts/stress-ui.sh.
+        static func seedStress(_ inventory: Inventory) {
+            guard inventory.allLocations().isEmpty else { return }
+            let context = inventory.context
+            let photos = (0..<12).map(stressPhoto)
+            var codes: Set<String> = []
+            func location(_ name: String, in parent: Location?) -> Location {
+                let location = Location(context: context)
+                location.name = name
+                location.parent = parent
+                location.code = ShortCode.next(after: codes)
+                codes.insert(location.code)
+                return location
+            }
+            var drawers: [Location] = []
+            for room in 1...10 {
+                let root = location("房間 \(room)", in: nil)
+                for cabinet in 1...5 {
+                    let shelf = location("櫃子 \(room)-\(cabinet)", in: root)
+                    for drawer in 1...5 {
+                        let box = location("抽屜 \(room)-\(cabinet)-\(drawer)", in: shelf)
+                        box.setPhoto(photos[drawers.count % photos.count])
+                        drawers.append(box)
+                    }
+                }
+            }
+            let nouns = ["一號電池", "羊毛圍巾", "充電線", "烏龍茶葉", "封箱膠帶", "蚊蟲藥膏", "摺疊雨傘", "舊相簿", "螺絲起子", "馬克杯"]
+            for index in 0..<2000 {
+                let item = Item(context: context)
+                item.name = "\(nouns[index % nouns.count]) \(String(format: "%04d", index))"
+                item.location = index < 200 ? drawers[0] : drawers[1 + index % (drawers.count - 1)]
+                item.quantity = Int64(index % 7 + 1)
+                item.tags = index % 3 == 0 ? "備品, 電器" : ""
+                item.note = index % 4 == 0 ? "去年整理時放進來的，用完記得補" : ""
+                if index % 100 == 0 {
+                    item.quantity = 1
+                    item.lowStockThreshold = 2
+                }
+                if index % 100 == 5 {
+                    item.expiresAt = Calendar.current.date(byAdding: .day, value: index / 20 - 20, to: .now)
+                }
+                if index % 5 < 2 { item.setPhoto(photos[index % photos.count]) }
+            }
+            inventory.save()
+        }
+
+        static func stressPhoto(_ seed: Int) -> PhotoProcessing.Encoded? {
+            PhotoProcessing.encode(stressImage(seed, size: CGSize(width: 1600, height: 1200)))
+        }
+
+        static func stressImage(_ seed: Int, size: CGSize) -> UIImage {
+            var state = UInt64(seed + 1)
+            func random(_ limit: CGFloat) -> CGFloat {
+                state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return CGFloat(state >> 40) / CGFloat(1 << 24) * limit
+            }
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            return UIGraphicsImageRenderer(size: size, format: format).image { context in
+                for _ in 0..<6000 {
+                    UIColor(hue: random(1), saturation: random(0.6), brightness: random(1), alpha: 0.8).setFill()
+                    let side = 8 + random(size.width / 20)
+                    context.cgContext.fillEllipse(
+                        in: CGRect(x: random(size.width), y: random(size.height), width: side, height: side))
+                }
+            }
+        }
+
         private static func add(
             _ inventory: Inventory, _ name: String, in location: Location, quantity: Int64 = 1, threshold: Int64 = 0,
             tags: String = "", note: String = "", expiresAt: Date? = nil, photo look: (UIColor, String)? = nil

@@ -3,13 +3,13 @@ import SwiftUI
 
 struct SearchResults: View {
     let query: String
-    @Environment(\.managedObjectContext) private var context
     @Environment(Router.self) private var router
+    @FetchRequest(fetchRequest: Item.fetchWithoutPhotos()) private var allItems: FetchedResults<Item>
+    @FetchRequest(fetchRequest: Location.fetchWithoutPhotos()) private var allLocations: FetchedResults<Location>
 
     var body: some View {
-        let inventory = Inventory(context: context)
-        let items = Search.rank(inventory.allItems().map(SearchCandidates.item), query: query)
-        let locations = Search.rank(inventory.allLocations().map(SearchCandidates.location), query: query)
+        let items = Search.rank(allItems.map(SearchCandidates.item), query: query)
+        let locations = Search.rank(allLocations.map(SearchCandidates.location), query: query)
 
         if items.isEmpty && locations.isEmpty {
             ContentUnavailableView.search(text: query)

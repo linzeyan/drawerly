@@ -3,12 +3,14 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 enum QRCode {
+    private static let context = CIContext(options: [.useSoftwareRenderer: true])
+
     static func modules(for text: String) -> [[Bool]] {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         filter.correctionLevel = "M"
         guard let output = filter.outputImage,
-            let cgImage = CIContext().createCGImage(output, from: output.extent)
+            let cgImage = context.createCGImage(output, from: output.extent)
         else { return [] }
         let width = cgImage.width
         let height = cgImage.height

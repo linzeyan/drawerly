@@ -82,30 +82,35 @@ enum LabelPDF {
         }
     }
 
-    static func render(_ entries: [Entry], layout: LabelSheetLayout, skipping: Int) -> Data {
-        let placements = layout.placements(count: entries.count, skipping: skipping)
-        let pages = (placements.last?.page ?? 0) + 1
-        let bounds = CGRect(origin: .zero, size: LabelSheetLayout.pageSizeInPoints)
-        return UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
-            for page in 0..<pages {
-                context.beginPage()
-                for (entry, placement) in zip(entries, placements) where placement.page == page {
-                    let frame = layout.frameInPoints(slot: placement.slot)
-                    let renderer = ImageRenderer(
-                        content: PrintedLabel(
-                            name: entry.name, code: entry.code, path: entry.path, url: entry.url,
-                            size: frame.size))
-                    renderer.render { _, draw in
-                        let cg = context.cgContext
-                        cg.saveGState()
-                        cg.translateBy(x: frame.minX, y: frame.maxY)
-                        cg.scaleBy(x: 1, y: -1)
-                        draw(cg)
-                        cg.restoreGState()
-                    }
-                }
+    static func render(_ entries: [Entry], layout: LabelSheetLayout, skipping: Int) async throws -> Data {
+        let data = NSMutableData()
+        var bounds = CGRect(origin: .zero, size: LabelSheetLayout.pageSizeInPoints)
+        guard let consumer = CGDataConsumer(data: data),
+            let pdf = CGContext(consumer: consumer, mediaBox: &bounds, nil)
+        else { return Data() }
+        var page = 0
+        pdf.beginPDFPage(nil)
+        for (entry, placement) in zip(entries, layout.placements(count: entries.count, skipping: skipping)) {
+            if placement.page != page {
+                pdf.endPDFPage()
+                pdf.beginPDFPage(nil)
+                page = placement.page
             }
+            let frame = layout.frameInPoints(slot: placement.slot)
+            let label = PrintedLabel(
+                name: entry.name, code: entry.code, path: entry.path, url: entry.url, size: frame.size)
+            ImageRenderer(content: label).render { _, draw in
+                pdf.saveGState()
+                pdf.translateBy(x: frame.minX, y: bounds.height - frame.maxY)
+                draw(pdf)
+                pdf.restoreGState()
+            }
+            await Task.yield()
+            try Task.checkCancellation()
         }
+        pdf.endPDFPage()
+        pdf.closePDF()
+        return data as Data
     }
 }
 
@@ -225,22 +230,27 @@ struct PrintLabelsView: View {
                     Button("取消") { dismiss() }
                 }
                 ToolbarItemGroup(placement: .bottomBar) {
-                    if let pdf {
-                        ShareLink(item: pdf) {
+                    if canPrint {
+                        ShareLink(item: pdf ?? Self.pdfURL) {
                             Label("輸出 PDF", systemImage: "square.and.arrow.up")
                         }
+                        .disabled(pdf == nil)
                     }
                     Spacer()
-                    Button("列印", systemImage: "printer") { print() }
+                    Button("列印", systemImage: "printer") { Task { await print() } }
                         .buttonStyle(.borderedProminent)
-                        .disabled(chosen.isEmpty || !layout.fitsOnPage)
+                        .disabled(!canPrint)
                 }
             }
             .onAppear {
                 if selected.isEmpty { selected = Set(locations.map(\.objectID)) }
                 skipping = min(skipping, max(0, layout.perPage - 1))
             }
-            .task(id: renderKey) { pdf = writePDF() }
+            .task(id: renderKey) {
+                pdf = nil
+                let url = await writePDF()
+                if !Task.isCancelled { pdf = url }
+            }
         }
     }
 
@@ -248,16 +258,24 @@ struct PrintLabelsView: View {
         "\(presetID)|\(customLayoutJSON)|\(skipping)|\(chosen.map { $0.objectID.uriRepresentation().absoluteString })"
     }
 
-    private func writePDF() -> URL? {
-        guard !chosen.isEmpty, layout.fitsOnPage else { return nil }
-        let data = LabelPDF.render(LabelPDF.entries(chosen), layout: layout, skipping: skipping)
-        let url = FileManager.default.temporaryDirectory.appending(path: String(localized: "收哪裡標籤.pdf"))
-        try? data.write(to: url)
-        return url
+    private static var pdfURL: URL {
+        FileManager.default.temporaryDirectory.appending(path: String(localized: "收哪裡標籤.pdf"))
     }
 
-    private func print() {
-        guard let url = pdf ?? writePDF() else { return }
+    private var canPrint: Bool { !chosen.isEmpty && layout.fitsOnPage }
+
+    private func writePDF() async -> URL? {
+        guard canPrint,
+            let data = try? await LabelPDF.render(LabelPDF.entries(chosen), layout: layout, skipping: skipping)
+        else { return nil }
+        try? data.write(to: Self.pdfURL)
+        return Self.pdfURL
+    }
+
+    private func print() async {
+        var url = pdf
+        if url == nil { url = await writePDF() }
+        guard let url else { return }
         let controller = UIPrintInteractionController.shared
         let info = UIPrintInfo.printInfo()
         info.outputType = .general

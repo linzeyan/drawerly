@@ -110,13 +110,13 @@ struct PhotoSection: View {
                 if let data = try? await pickerItem.loadTransferable(type: Data.self),
                     let picked = UIImage(data: data)
                 {
-                    image = picked
+                    image = await PhotoProcessing.reduced(picked)
                 }
                 self.pickerItem = nil
             }
         }
         .fullScreenCover(isPresented: $showsCamera) {
-            CameraPicker { image = $0 }
+            CameraPicker { photo in Task { image = await PhotoProcessing.reduced(photo) } }
                 .ignoresSafeArea()
         }
     }

@@ -26,7 +26,12 @@ struct DrawerlyApp: App {
             }
         #endif
         persistence = Persistence.shared
-        observer = StoreObserver(context: persistence.viewContext)
+        #if DEBUG
+            if UserDefaults.standard.bool(forKey: "DrawerlyStressData") {
+                SampleData.seedStress(Inventory(context: persistence.viewContext))
+            }
+        #endif
+        observer = StoreObserver(container: persistence.container)
         observer?.start()
     }
 
