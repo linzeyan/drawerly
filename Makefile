@@ -1,6 +1,6 @@
 # Drawerly ("收哪裡") — iPhone/iPad app that records what is stored in each cabinet and drawer.
 #
-#   make test     unit tests on the simulator
+#   make test     unit and navigation tests on the simulator
 #   make run      build, install and launch on the simulator
 #   make check    everything that gates a release; run before push or tag
 #
@@ -19,7 +19,7 @@ SIM_OS    ?= 27.0
 DESTINATION := platform=iOS Simulator,name=$(SIMULATOR),OS=$(SIM_OS)
 ARCHIVE   := $(DERIVED)/$(SCHEME).xcarchive
 EXPORT    := $(DERIVED)/export
-SWIFT_SOURCES := Drawerly DrawerlyTests
+SWIFT_SOURCES := Drawerly DrawerlyTests DrawerlyUITests
 
 .DEFAULT_GOAL := help
 .PHONY: help setup generate icon screenshots simulator build test l10n run lint fmt check release archive ipa upload open clean
@@ -53,9 +53,10 @@ build: generate ## Compile the app for the simulator
 		-destination 'generic/platform=iOS Simulator' \
 		-derivedDataPath $(DERIVED) build
 
-test: generate simulator ## Run the unit tests on the simulator
+test: generate simulator ## Run the unit and navigation tests on the simulator
 	xcodebuild test -project $(PROJECT) -scheme $(SCHEME) -derivedDataPath $(DERIVED) \
-		-destination '$(DESTINATION)' -only-testing:DrawerlyTests
+		-destination '$(DESTINATION)' -only-testing:DrawerlyTests \
+		-only-testing:DrawerlyUITests/NavigationTests
 
 l10n: build ## Fail if a UI string has no English translation
 	python3 -I tools/l10n-missing.py

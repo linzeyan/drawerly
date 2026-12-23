@@ -90,7 +90,7 @@ struct RootView: View {
                 Section {
                     ForEach(roots) { location in
                         LocationRow(location: location, isShared: persistence?.isShared(location) ?? false)
-                            .tag(location.uuid)
+                            .tag(location.uuid ?? UUID())
                     }
                 }
             }

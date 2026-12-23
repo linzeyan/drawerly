@@ -52,14 +52,30 @@ targets:
     dependencies:
       - target: Drawerly
 
+  DrawerlyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: DrawerlyUITests
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY[sdk=iphonesimulator*]: "-"
+    dependencies:
+      - target: Drawerly
+
 schemes:
   Drawerly:
     build:
       targets:
         Drawerly: all
         DrawerlyTests: [test]
+        DrawerlyUITests: [test]
     test:
       targets:
         - DrawerlyTests
+        - DrawerlyUITests
     run:
       config: Debug
