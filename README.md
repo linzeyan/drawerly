@@ -35,3 +35,9 @@ make check   # 格式檢查、翻譯檢查、單元測試
 ## 隱私
 
 資料只存在你的裝置與你自己的 iCloud，沒有我們的伺服器、沒有廣告與追蹤。詳見 [PRIVACY.md](PRIVACY.md)。
+
+## 贊助
+
+贊助完全自願，不會解鎖任何功能。除了 Ko-fi，也可以用 [USDT 或 BTC](https://linzeyan.github.io/zh-tw/support/)。
+
+<a href="https://ko-fi.com/C7A32D2NFU"><img height="36" src="https://storage.ko-fi.com/cdn/kofi6.png?v=6" alt="Buy Me a Coffee at ko-fi.com"></a>
