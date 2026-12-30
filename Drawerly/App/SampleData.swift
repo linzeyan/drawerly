@@ -37,7 +37,13 @@
 
         /// A large household: 10 rooms, 310 locations and 2,000 items, 200 of them in the first
         /// drawer; two in five items and every drawer have a photo. docs/scripts/stress-ui.sh.
-        static func seedStress(_ inventory: Inventory) {
+        /// `large`: the same places, 5,000 items that all have a photo, 2,000 of them in the first
+        /// drawer. `drawers`: 1,000 drawers in 100 cabinets.
+        enum StressSize: String {
+            case usual, large, drawers
+        }
+
+        static func seedStress(_ inventory: Inventory, size: StressSize = .usual) {
             guard inventory.allLocations().isEmpty else { return }
             let context = inventory.context
             let photos = (0..<12).map(stressPhoto)
@@ -50,12 +56,13 @@
                 codes.insert(location.code)
                 return location
             }
+            let split = size == .drawers ? 10 : 5
             var drawers: [Location] = []
             for room in 1...10 {
                 let root = location("房間 \(room)", in: nil)
-                for cabinet in 1...5 {
+                for cabinet in 1...split {
                     let shelf = location("櫃子 \(room)-\(cabinet)", in: root)
-                    for drawer in 1...5 {
+                    for drawer in 1...split {
                         let box = location("抽屜 \(room)-\(cabinet)-\(drawer)", in: shelf)
                         box.setPhoto(photos[drawers.count % photos.count])
                         drawers.append(box)
@@ -63,10 +70,11 @@
                 }
             }
             let nouns = ["一號電池", "羊毛圍巾", "充電線", "烏龍茶葉", "封箱膠帶", "蚊蟲藥膏", "摺疊雨傘", "舊相簿", "螺絲起子", "馬克杯"]
-            for index in 0..<2000 {
+            let (total, together) = size == .large ? (5000, 2000) : (2000, 200)
+            for index in 0..<total {
                 let item = Item(context: context)
                 item.name = "\(nouns[index % nouns.count]) \(String(format: "%04d", index))"
-                item.location = index < 200 ? drawers[0] : drawers[1 + index % (drawers.count - 1)]
+                item.location = index < together ? drawers[0] : drawers[1 + index % (drawers.count - 1)]
                 item.quantity = Int64(index % 7 + 1)
                 item.tags = index % 3 == 0 ? "備品, 電器" : ""
                 item.note = index % 4 == 0 ? "去年整理時放進來的，用完記得補" : ""
@@ -77,9 +85,74 @@
                 if index % 100 == 5 {
                     item.expiresAt = Calendar.current.date(byAdding: .day, value: index / 20 - 20, to: .now)
                 }
-                if index % 5 < 2 { item.setPhoto(photos[index % photos.count]) }
+                if size == .large || index % 5 < 2 { item.setPhoto(photos[index % photos.count]) }
             }
             inventory.save()
+        }
+
+        /// Lets a UI test change the store while a list is on screen: it posts a Darwin notification,
+        /// and the first item of the first drawer shows quantity 9030 or 7777 at the end.
+        static func listenForStress() {
+            for name in ["write", "photos"] {
+                CFNotificationCenterAddObserver(
+                    CFNotificationCenterGetDarwinNotifyCenter(), nil,
+                    { _, _, name, _, _ in
+                        let writes = (name?.rawValue as String?)?.hasSuffix("write") == true
+                        Task { @MainActor in
+                            if writes { await SampleData.writeInBackground() } else { await SampleData.addPhotos() }
+                        }
+                    }, "drawerly.stress.\(name)" as CFString, nil, .deliverImmediately)
+            }
+        }
+
+        private static let photosDone: Int64 = 7777
+
+        /// What an iCloud import does: 30 batches, half a second apart, each changing 100 items of
+        /// the first drawer, adding five and deleting five.
+        private static func writeInBackground() async {
+            let context = Persistence.shared.container.newBackgroundContext()
+            for round in 1...30 {
+                await context.perform {
+                    let request = NSFetchRequest<Item>(entityName: "Item")
+                    request.predicate = NSPredicate(format: "location.name == %@", "抽屜 1-1-1")
+                    request.sortDescriptors = [NSSortDescriptor(key: "name", ascending: true)]
+                    guard let items = try? context.fetch(request), let drawer = items.first?.location else { return }
+                    for item in items.prefix(100) { item.quantity = Int64(9000 + round) }
+                    for item in items.suffix(5) { context.delete(item) }
+                    for index in 0..<5 {
+                        let item = Item(context: context)
+                        item.name = "同步 \(round)-\(index)"
+                        item.location = drawer
+                    }
+                    try? context.save()
+                }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+
+        /// 200 photos, each through the steps of the item editor.
+        private static func addPhotos() async {
+            let inventory = Inventory(context: Persistence.shared.viewContext)
+            let all = inventory.allLocations()
+            guard let drawer = all.first(where: { $0.name == "抽屜 1-1-1" }) else { return }
+            await addPhotos(200, to: drawer, inventory)
+            let items = try? inventory.context.fetch(Item.fetchInOrder(inLocation: drawer.uuid ?? UUID()))
+            items?.first?.quantity = photosDone
+            inventory.save()
+        }
+
+        static func addPhotos(_ count: Int, to drawer: Location, _ inventory: Inventory) async {
+            let camera = (0..<4).compactMap {
+                stressImage($0, size: CGSize(width: 4032, height: 3024)).jpegData(compressionQuality: 0.9)
+            }
+            for index in 0..<count {
+                guard let picked = UIImage(data: camera[index % camera.count]) else { return }
+                let reduced = await PhotoProcessing.reduced(picked)
+                let item = inventory.addItem(name: "新照片 \(index)", in: drawer)
+                item.setPhoto(PhotoProcessing.encode(reduced))
+                item.updatedAt = .now
+                inventory.save()
+            }
         }
 
         static func stressPhoto(_ seed: Int) -> PhotoProcessing.Encoded? {

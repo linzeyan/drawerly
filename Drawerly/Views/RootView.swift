@@ -138,14 +138,16 @@ struct AttentionSection: View {
 
 struct LocationScreen: View {
     @FetchRequest private var matches: FetchedResults<Location>
+    @FetchRequest private var items: FetchedResults<Item>
 
     init(id: UUID) {
         _matches = FetchRequest(sortDescriptors: [], predicate: NSPredicate(format: "uuid == %@", id as CVarArg))
+        _items = FetchRequest(fetchRequest: Item.fetchInOrder(inLocation: id))
     }
 
     var body: some View {
         if let location = matches.first {
-            LocationDetail(location: location)
+            LocationDetail(location: location, items: items)
         } else {
             ContentUnavailableView("這個位置已經刪除", systemImage: "archivebox")
         }

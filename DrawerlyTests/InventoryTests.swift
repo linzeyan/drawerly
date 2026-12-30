@@ -26,37 +26,56 @@ struct InventoryTests {
         #expect(inventory.canMove(drawer, to: nil))
     }
 
-    @Test func deletingAndKeepingContentsHandsThemToTheParent() {
+    @Test func deletingAndKeepingContentsHandsThemToTheParent() async {
         let bedroom = inventory.addLocation(name: "主臥", parent: nil)
         let wardrobe = inventory.addLocation(name: "衣櫃", parent: bedroom)
         let box = inventory.addLocation(name: "收納盒", parent: wardrobe)
         let scarf = inventory.addItem(name: "圍巾", in: wardrobe)
 
-        inventory.delete(wardrobe, .moveContentsUp)
+        await inventory.delete(wardrobe, .moveContentsUp)
 
         #expect(box.parent == bedroom)
         #expect(scarf.location == bedroom)
         #expect(!scarf.isDeleted)
     }
 
-    @Test func aTopLevelLocationWithItemsCannotHandThemUp() {
+    @Test func aTopLevelLocationWithItemsCannotHandThemUp() async {
         let bedroom = inventory.addLocation(name: "主臥", parent: nil)
         let passport = inventory.addItem(name: "護照", in: bedroom)
 
         #expect(!inventory.canMoveContentsUp(bedroom))
-        inventory.delete(bedroom, .moveContentsUp)
+        await inventory.delete(bedroom, .moveContentsUp)
         #expect(passport.location == bedroom, "items must never end up with no location: nothing lists them")
     }
 
-    @Test func deletingWithContentsRemovesTheWholeBranch() {
+    @Test func deletingWithContentsRemovesTheWholeBranch() async {
         let bedroom = inventory.addLocation(name: "主臥", parent: nil)
         let wardrobe = inventory.addLocation(name: "衣櫃", parent: bedroom)
         inventory.addItem(name: "圍巾", in: wardrobe)
 
-        inventory.delete(bedroom, .deleteContents)
+        await inventory.delete(bedroom, .deleteContents)
 
         #expect(inventory.allLocations().isEmpty)
         #expect(inventory.allItems().isEmpty)
+        #expect(!inventory.context.hasChanges, "a pending deletion keeps every deleted photo in memory")
+    }
+
+    @Test func listsAreSortedTheWayPeopleCount() throws {
+        let bedroom = inventory.addLocation(name: "主臥", parent: nil, code: "A-10")
+        inventory.addLocation(name: "廚房", parent: nil, code: "A-2")
+        inventory.addLocation(name: "衣櫃 10", parent: bedroom, code: "B-1")
+        inventory.addLocation(name: "衣櫃 9", parent: bedroom, code: "B-1")
+        let names = [
+            "電池 10", "電池 9", "Usb", "usa", "ａ4 紙", "A4 紙", "é", "f", "1", "２", "10", "羊毛圍巾", "一號電池 0010",
+            "一號電池 2", "螺絲", "(中) 垃圾袋", "-線", "カメラ", "🔋", "a b", "ab", "抽屜",
+        ]
+        for name in names { inventory.addItem(name: name, in: bedroom) }
+
+        let places = try inventory.context.fetch(Location.fetchInOrder()).map(\.name)
+        #expect(places == ["廚房", "主臥", "衣櫃 9", "衣櫃 10"])
+        let id = try #require(bedroom.uuid)
+        let things = try inventory.context.fetch(Item.fetchInOrder(inLocation: id)).map(\.name)
+        #expect(things == names.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
     }
 
     @Test func aScannedLabelFindsItsLocation() throws {

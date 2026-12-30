@@ -11,12 +11,7 @@ struct MovePicker: View {
     @Environment(\.managedObjectContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(Router.self) private var router
-    @FetchRequest(
-        sortDescriptors: [
-            NSSortDescriptor(key: "code", ascending: true, selector: #selector(NSString.localizedStandardCompare(_:)))
-        ],
-        predicate: NSPredicate(format: "parent == nil")
-    ) private var roots: FetchedResults<Location>
+    @FetchRequest(fetchRequest: Location.fetchInOrder()) private var locations: FetchedResults<Location>
 
     private var inventory: Inventory { Inventory(context: context) }
 
@@ -74,12 +69,13 @@ struct MovePicker: View {
     }
 
     private var flattened: [Entry] {
+        let children = Dictionary(grouping: locations, by: \.parent)
         var result: [Entry] = []
         func visit(_ location: Location, depth: Int) {
             result.append(Entry(location: location, depth: depth))
-            for child in location.sortedChildren { visit(child, depth: depth + 1) }
+            for child in children[location] ?? [] { visit(child, depth: depth + 1) }
         }
-        for root in roots { visit(root, depth: 0) }
+        for root in children[nil] ?? [] { visit(root, depth: 0) }
         return result
     }
 

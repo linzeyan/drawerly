@@ -36,10 +36,6 @@ final class Location: NSManagedObject {
         (children ?? []).sorted(by: Location.displayOrder)
     }
 
-    var sortedItems: [Item] {
-        (items ?? []).sorted(by: Item.displayOrder)
-    }
-
     func isDescendant(of other: Location) -> Bool {
         var node = parent
         while let current = node {
@@ -47,6 +43,14 @@ final class Location: NSManagedObject {
             node = current.parent
         }
         return false
+    }
+
+    static func fetchInOrder() -> NSFetchRequest<Location> {
+        let request = fetchWithoutPhotos()
+        request.sortDescriptors = ["code", "name"].map {
+            NSSortDescriptor(key: $0, ascending: true, selector: #selector(NSString.localizedStandardCompare(_:)))
+        }
+        return request
     }
 
     static func displayOrder(_ a: Location, _ b: Location) -> Bool {
@@ -88,8 +92,13 @@ final class Item: NSManagedObject {
             .filter { !$0.isEmpty }
     }
 
-    static func displayOrder(_ a: Item, _ b: Item) -> Bool {
-        a.name.localizedStandardCompare(b.name) == .orderedAscending
+    static func fetchInOrder(inLocation id: UUID) -> NSFetchRequest<Item> {
+        let request = fetchWithoutPhotos()
+        request.predicate = NSPredicate(format: "location.uuid == %@", id as CVarArg)
+        request.sortDescriptors = [
+            NSSortDescriptor(key: "name", ascending: true, selector: #selector(NSString.localizedStandardCompare(_:)))
+        ]
+        return request
     }
 }
 

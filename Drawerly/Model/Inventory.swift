@@ -67,15 +67,28 @@ struct Inventory {
         location.parent != nil || (location.items ?? []).isEmpty
     }
 
-    func delete(_ location: Location, _ mode: LocationDeletion) {
-        switch mode {
-        case .moveContentsUp:
-            guard canMoveContentsUp(location) else { return }
-            for child in location.children ?? [] { child.parent = location.parent }
-            for item in location.items ?? [] { item.location = location.parent }
-            context.delete(location)
-        case .deleteContents:
-            deleteTree(location)
+    func delete(_ location: Location, _ mode: LocationDeletion) async {
+        if mode == .moveContentsUp, !canMoveContentsUp(location) { return }
+        let id = location.objectID
+        let worker = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        worker.persistentStoreCoordinator = context.persistentStoreCoordinator
+        worker.mergePolicy = context.mergePolicy
+        worker.transactionAuthor = context.transactionAuthor
+        await worker.perform {
+            do {
+                guard let location = try worker.existingObject(with: id) as? Location else { return }
+                switch mode {
+                case .moveContentsUp:
+                    for child in location.children ?? [] { child.parent = location.parent }
+                    for item in location.items ?? [] { item.location = location.parent }
+                    worker.delete(location)
+                case .deleteContents:
+                    Self.deleteTree(location, in: worker)
+                }
+                try worker.save()
+            } catch {
+                assertionFailure("Deleting failed: \(error)")
+            }
         }
         save()
     }
@@ -100,11 +113,11 @@ struct Inventory {
     }
 
     func allLocations() -> [Location] {
-        (try? context.fetch(NSFetchRequest<Location>(entityName: "Location"))) ?? []
+        (try? context.fetch(Location.fetchWithoutPhotos())) ?? []
     }
 
     func allItems() -> [Item] {
-        (try? context.fetch(NSFetchRequest<Item>(entityName: "Item"))) ?? []
+        (try? context.fetch(Item.fetchWithoutPhotos())) ?? []
     }
 
     func allCodes() -> Set<String> {
@@ -121,8 +134,8 @@ struct Inventory {
         }
     }
 
-    private func deleteTree(_ location: Location) {
-        for child in location.children ?? [] { deleteTree(child) }
+    nonisolated private static func deleteTree(_ location: Location, in context: NSManagedObjectContext) {
+        for child in location.children ?? [] { deleteTree(child, in: context) }
         for item in location.items ?? [] { context.delete(item) }
         context.delete(location)
     }

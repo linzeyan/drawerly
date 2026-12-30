@@ -11,7 +11,7 @@ struct StoreObserverTests {
 
     /// Spotlight shows where a thing is, so moving or renaming a cabinet has to update everything
     /// in it, and nothing else: indexing it all on every edit costs seconds in a large home.
-    @Test func onlyWhatAChangeTouchesIsIndexedAgain() throws {
+    @Test func onlyWhatAChangeTouchesIsIndexedAgain() async throws {
         let bedroom = inventory.addLocation(name: "主臥", parent: nil)
         let wardrobe = inventory.addLocation(name: "衣櫃", parent: bedroom)
         let kitchen = inventory.addLocation(name: "廚房", parent: nil)
@@ -26,7 +26,7 @@ struct StoreObserverTests {
         let renamed = SpotlightIndexer.changes(from: first.current, to: entries)
         #expect(Set(renamed.changed.map(\.title)) == ["大衣櫃", "圍巾"])
 
-        inventory.delete(wardrobe, .deleteContents)
+        await inventory.delete(wardrobe, .deleteContents)
         let deleted = SpotlightIndexer.changes(from: renamed.current, to: entries)
         #expect(deleted.changed.isEmpty && deleted.removed.count == 2)
     }

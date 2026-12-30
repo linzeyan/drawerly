@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LocationDetail: View {
     @ObservedObject var location: Location
+    let items: FetchedResults<Item>
     @Environment(\.managedObjectContext) private var context
     @Environment(Router.self) private var router
     @Environment(\.persistence) private var persistence
@@ -43,7 +44,6 @@ struct LocationDetail: View {
                     }
                 }
             }
-            let items = location.sortedItems
             if !items.isEmpty {
                 Section("物品") {
                     ForEach(items) { item in
@@ -179,6 +179,6 @@ struct LocationDetail: View {
 
     private func delete(_ mode: LocationDeletion) {
         router.leave(location)
-        inventory.delete(location, mode)
+        Task { await inventory.delete(location, mode) }
     }
 }
