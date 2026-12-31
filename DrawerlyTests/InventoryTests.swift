@@ -109,4 +109,35 @@ struct RouterTests {
         #expect(router.missingLink)
         #expect(router.root == nil)
     }
+
+    @Test func aPlaceIsMarkedAsDeletingUntilItIsGone() async {
+        let bedroom = inventory.addLocation(name: "主臥", parent: nil)
+        let wardrobe = inventory.addLocation(name: "衣櫃", parent: bedroom)
+        let id = wardrobe.objectID
+        let router = Router()
+
+        let deletion = router.delete(wardrobe, .deleteContents, in: inventory)
+        #expect(router.deleting == [id], "the row must stop taking taps before the store is done")
+
+        await deletion.value
+        #expect(router.deleting.isEmpty)
+        #expect(bedroom.sortedChildren.isEmpty, "unmarking before the row is gone would flash it back")
+        #expect(!router.deletionFailed)
+    }
+
+    @Test func aFailedDeletionKeepsThePlaceAndSaysSo() async throws {
+        let bedroom = inventory.addLocation(name: "主臥", parent: nil)
+        inventory.addItem(name: "護照", in: bedroom)
+        let store = try #require(bedroom.objectID.persistentStore)
+        store.isReadOnly = true
+        let router = Router()
+
+        await router.delete(bedroom, .deleteContents, in: inventory).value
+
+        #expect(router.deleting.isEmpty, "the row has to work again")
+        #expect(router.deletionFailed)
+        #expect(inventory.allLocations() == [bedroom])
+        #expect(inventory.allItems().count == 1)
+        #expect(!inventory.context.hasChanges)
+    }
 }

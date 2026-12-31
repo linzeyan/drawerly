@@ -38,8 +38,12 @@ struct LocationDetail: View {
             if !children.isEmpty {
                 Section("裡面的位置") {
                     ForEach(children) { child in
-                        NavigationLink(value: child.uuid) {
-                            LocationRow(location: child)
+                        if router.deleting.contains(child.objectID) {
+                            LocationRow(location: child, isDeleting: true)
+                        } else {
+                            NavigationLink(value: child.uuid) {
+                                LocationRow(location: child)
+                            }
                         }
                     }
                 }
@@ -178,7 +182,6 @@ struct LocationDetail: View {
     }
 
     private func delete(_ mode: LocationDeletion) {
-        router.leave(location)
-        Task { await inventory.delete(location, mode) }
+        router.delete(location, mode, in: inventory)
     }
 }

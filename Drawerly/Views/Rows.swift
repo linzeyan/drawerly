@@ -4,17 +4,47 @@ import SwiftUI
 struct LocationRow: View {
     @ObservedObject var location: Location
     var isShared = false
+    var isDeleting = false
+    @State private var showsProgress = false
 
     var body: some View {
+        Group {
+            if isDeleting {
+                row.accessibilityElement(children: .combine)
+            } else {
+                row
+            }
+        }
+        .task(id: isDeleting) {
+            showsProgress = false
+            guard isDeleting, (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+            withAnimation(.easeOut(duration: 0.2)) { showsProgress = true }
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 12) {
             CodeChip(code: location.code)
+                .opacity(isDeleting ? 0.4 : 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(location.name)
                     .foregroundStyle(.primary)
-                if let summary {
+                    .opacity(isDeleting ? 0.4 : 1)
+                if isDeleting && showsProgress {
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityHidden(true)
+                        Text("刪除中")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .transition(.opacity)
+                } else if let summary {
                     Text(summary)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .opacity(isDeleting ? 0.4 : 1)
                 }
             }
             if isShared {

@@ -70,6 +70,11 @@ struct RootView: View {
         } message: {
             Text("這張標籤的位置不在這台裝置的資料裡。如果是家人建立的，請先加入他們分享的資料。")
         }
+        .alert("沒有刪掉這個位置", isPresented: $router.deletionFailed) {
+            Button("好") {}
+        } message: {
+            Text("位置和裡面的東西都還在，請再試一次。")
+        }
     }
 
     @ViewBuilder private var sidebar: some View {
@@ -89,8 +94,14 @@ struct RootView: View {
                 AttentionSection()
                 Section {
                     ForEach(roots) { location in
-                        LocationRow(location: location, isShared: persistence?.isShared(location) ?? false)
-                            .tag(location.uuid ?? UUID())
+                        let isDeleting = router.deleting.contains(location.objectID)
+                        LocationRow(
+                            location: location, isShared: persistence?.isShared(location) ?? false,
+                            isDeleting: isDeleting
+                        )
+                        .tag(location.uuid ?? UUID())
+                        .disabled(isDeleting)
+                        .selectionDisabled(isDeleting)
                     }
                 }
             }

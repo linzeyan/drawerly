@@ -67,16 +67,17 @@ struct Inventory {
         location.parent != nil || (location.items ?? []).isEmpty
     }
 
-    func delete(_ location: Location, _ mode: LocationDeletion) async {
-        if mode == .moveContentsUp, !canMoveContentsUp(location) { return }
+    @discardableResult
+    func delete(_ location: Location, _ mode: LocationDeletion) async -> Bool {
+        if mode == .moveContentsUp, !canMoveContentsUp(location) { return false }
         let id = location.objectID
         let worker = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
         worker.persistentStoreCoordinator = context.persistentStoreCoordinator
         worker.mergePolicy = context.mergePolicy
         worker.transactionAuthor = context.transactionAuthor
-        await worker.perform {
+        let deleted = await worker.perform {
             do {
-                guard let location = try worker.existingObject(with: id) as? Location else { return }
+                guard let location = try worker.existingObject(with: id) as? Location else { return false }
                 switch mode {
                 case .moveContentsUp:
                     for child in location.children ?? [] { child.parent = location.parent }
@@ -86,11 +87,13 @@ struct Inventory {
                     Self.deleteTree(location, in: worker)
                 }
                 try worker.save()
+                return true
             } catch {
-                assertionFailure("Deleting failed: \(error)")
+                return false
             }
         }
         save()
+        return deleted
     }
 
     func delete(_ item: Item) {

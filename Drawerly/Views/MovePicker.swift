@@ -72,6 +72,7 @@ struct MovePicker: View {
         let children = Dictionary(grouping: locations, by: \.parent)
         var result: [Entry] = []
         func visit(_ location: Location, depth: Int) {
+            guard !router.deleting.contains(location.objectID) else { return }
             result.append(Entry(location: location, depth: depth))
             for child in children[location] ?? [] { visit(child, depth: depth + 1) }
         }

@@ -30,19 +30,25 @@ struct SearchResults: View {
                 if !locations.isEmpty {
                     Section("位置") {
                         ForEach(locations) { location in
-                            Button {
-                                router.open(location)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    LocationRow(location: location)
-                                    if !location.ancestors.isEmpty {
-                                        Text(location.ancestors.map(\.name).joined(separator: " › "))
-                                            .font(.footnote)
-                                            .foregroundStyle(.secondary)
-                                    }
+                            let isDeleting = router.deleting.contains(location.objectID)
+                            let label = VStack(alignment: .leading, spacing: 2) {
+                                LocationRow(location: location, isDeleting: isDeleting)
+                                if !location.ancestors.isEmpty {
+                                    Text(location.ancestors.map(\.name).joined(separator: " › "))
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
-                            .tint(.primary)
+                            if isDeleting {
+                                label
+                            } else {
+                                Button {
+                                    router.open(location)
+                                } label: {
+                                    label
+                                }
+                                .tint(.primary)
+                            }
                         }
                     }
                 }

@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import Observation
 
@@ -7,6 +8,8 @@ final class Router {
     var root: UUID?
     var path: [UUID] = []
     var missingLink = false
+    private(set) var deleting: Set<NSManagedObjectID> = []
+    var deletionFailed = false
 
     func open(_ location: Location) {
         let chain = (location.ancestors + [location]).compactMap(\.uuid)
@@ -30,6 +33,17 @@ final class Router {
         } else if root == id {
             root = nil
             path = []
+        }
+    }
+
+    @discardableResult
+    func delete(_ location: Location, _ mode: LocationDeletion, in inventory: Inventory) -> Task<Void, Never> {
+        let id = location.objectID
+        deleting.insert(id)
+        leave(location)
+        return Task {
+            if await !inventory.delete(location, mode) { deletionFailed = true }
+            deleting.remove(id)
         }
     }
 }

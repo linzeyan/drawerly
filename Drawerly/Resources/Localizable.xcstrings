@@ -165,6 +165,16 @@
         }
       }
     },
+    "位置和裡面的東西都還在，請再試一次。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The place and everything in it are still here. Try again."
+          }
+        }
+      }
+    },
     "例如：三號電池、護照、聖誕燈" : {
       "localizations" : {
         "en" : {
@@ -321,6 +331,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete “%@”?"
+          }
+        }
+      }
+    },
+    "刪除中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting"
           }
         }
       }
@@ -881,6 +901,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld per row"
+          }
+        }
+      }
+    },
+    "沒有刪掉這個位置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place Not Deleted"
           }
         }
       }
